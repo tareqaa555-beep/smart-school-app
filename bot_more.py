@@ -3,6 +3,7 @@
 الجدول يدوياً، متابعة تسليم الواجبات، الرسوم والدفعات، سجل الإعلانات،
 التحقق من الشهادات، حذف الإعلام، نشر/إيقاف الألعاب، رسالة الطالب للمدرسة،
 أكواد المشرف والبحث عن مدرسة وتغيير خطتها."""
+import json
 import logging
 from datetime import timedelta
 
@@ -519,6 +520,35 @@ async def handle_callback(cb, data, p, school):
     chat_id = cb["message"]["chat"]["id"]
     msg_id = cb["message"].get("message_id")
     tg_id = cb["from"]["id"]
+
+    # ---------- supervisor: try the bot as a school manager
+    if data == "a:try":
+        sup = db.q1("SELECT * FROM people WHERE role='supervisor' AND tg_id=%s AND active", (tg_id,))
+        if not sup:
+            return False
+        meta = sup.get("meta") or {}
+        sid = meta.get("acting_school")
+        sch = logic.get_school(sid) if sid else None
+        if not sch:
+            sch, _mgr = logic.register_school(tg_id, "مدرسة تجريبية", "متكامل", "صنعاء", "")
+        meta["acting_school"] = sch["id"]
+        db.x("UPDATE people SET meta=%s::jsonb WHERE id=%s", (json.dumps(meta, ensure_ascii=False), sup["id"]))
+        mgr = db.q1("SELECT * FROM people WHERE school_id=%s AND role='manager' AND active ORDER BY id LIMIT 1", (sch["id"],))
+        if not mgr:
+            return True
+        import bot as botmod
+        await botmod.show_menu(chat_id, mgr, logic.refreshed_school(logic.get_school(sch["id"])), edit_msg=msg_id)
+        return True
+    if data == "a:menu" and p["role"] != "supervisor":
+        sup = db.q1("SELECT * FROM people WHERE role='supervisor' AND tg_id=%s AND active", (tg_id,))
+        if not sup:
+            return False
+        meta = sup.get("meta") or {}
+        meta.pop("acting_school", None)
+        db.x("UPDATE people SET meta=%s::jsonb WHERE id=%s", (json.dumps(meta, ensure_ascii=False), sup["id"]))
+        import bot as botmod
+        await botmod.show_menu(chat_id, sup, None, edit_msg=msg_id)
+        return True
 
     # ---------- supervisor extras
     if data == "a:codes":

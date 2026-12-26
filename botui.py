@@ -68,6 +68,13 @@ def ctx_of(person):
     if not person:
         return None, None
     if person["role"] == "supervisor":
+        acting = (person.get("meta") or {}).get("acting_school")
+        if acting:
+            mgr = db.q1("SELECT * FROM people WHERE school_id=%s AND role IN ('manager','deputy') AND active "
+                        "ORDER BY (role='manager') DESC, id LIMIT 1", (acting,))
+            sch = logic.get_school(acting)
+            if mgr and sch:
+                return mgr, logic.refreshed_school(sch)
         return person, None
     school = logic.refreshed_school(logic.get_school(person["school_id"]))
     return person, school
@@ -92,6 +99,7 @@ def main_menu(person, school):
             [btn("⚙️ الأسعار والحدود", "a:plans"), btn("📊 الإحصائيات", "a:stats")],
             [btn("🎟 توليد كود تجديد", "a:gen"), btn("📣 بث للمدارس", "a:bc")],
             [btn("🎟 أكواد التفعيل", "a:codes"), btn("🔎 بحث مدرسة", "a:find")],
+            [btn("🧪 تجربة كمدرسة (مدير)", "a:try")],
             [btn("📈 لوحة المشرف", url=logic.dash_url(person["token"]))],
         ]
         return text, kb(rows)
