@@ -201,6 +201,11 @@ async def handle_callback(cb):
         await bind_code(chat_id, tg_id, data[5:])
         return
 
+    # extended services: overview, imports, search & management, timetable edit, announcements log...
+    import bot_more
+    if await bot_more.handle_callback(cb, data, p, school):
+        return
+
     # supervisor callbacks go to extra or built-ins
     if data.startswith("a:"):
         import bot_extra
@@ -306,7 +311,8 @@ async def cb_manager(cb, data, p, school, chat_id, msg_id, tg_id):
         if len(lines) == 1:
             lines.append("لا يوجد طلاب بعد.")
         await edit_or_send(chat_id, msg_id, "\n".join(lines),
-                           kb([[btn("➕ إضافة طالب", "m:addstudent"), btn("📥 استيراد Excel", url=logic.dash_url(p["token"]))], [back("menu")]]))
+                           kb([[btn("➕ إضافة طالب", "m:addstudent"), btn("📥 استيراد أسماء", "mo:import")],
+                               [btn("🔎 بحث وإدارة", "mo:find"), btn("📊 استيراد Excel", url=logic.dash_url(p["token"]))], [back("menu")]]))
     elif data == "m:addstudent":
         if not logic.can_write(school):
             await send(chat_id, "⛔ الاشتراك منتهي. جدّد من «الاشتراك» لإضافة طلاب.")
@@ -332,14 +338,14 @@ async def cb_manager(cb, data, p, school, chat_id, msg_id, tg_id):
         lines = ["🏫 <b>الصفوف</b>"] + [f"• {esc(c['name'])} — {c['students']} طالب" for c in cls] or []
         if not cls:
             lines.append("لا توجد صفوف بعد.")
-        await edit_or_send(chat_id, msg_id, "\n".join(lines), kb([[btn("➕ إضافة صف", "m:addclass")], [back("menu")]]))
+        await edit_or_send(chat_id, msg_id, "\n".join(lines), kb([[btn("➕ إضافة صف", "m:addclass"), btn("⚙️ إدارة الصفوف", "mo:classes")], [back("menu")]]))
     elif data == "m:addclass":
         set_state(tg_id, "add_class", "name", {})
         await edit_or_send(chat_id, msg_id, "🏫 اسم الصف (مثل: الرابع أ)؟", kb([[back("m:classes")]]))
     elif data == "m:subjects":
         subs = logic.school_subjects(school["id"])
         lines = ["📚 <b>المواد</b>"] + [f"• {esc(s['name'])}" for s in subs]
-        await edit_or_send(chat_id, msg_id, "\n".join(lines), kb([[btn("➕ إضافة مادة", "m:addsubject")], [back("menu")]]))
+        await edit_or_send(chat_id, msg_id, "\n".join(lines), kb([[btn("➕ إضافة مادة", "m:addsubject"), btn("⚙️ إدارة المواد", "mo:subjects")], [back("menu")]]))
     elif data == "m:addsubject":
         set_state(tg_id, "add_subject", "name", {})
         await edit_or_send(chat_id, msg_id, "📚 اسم المادة؟", kb([[back("m:subjects")]]))
@@ -449,6 +455,8 @@ async def show_timetable(chat_id, msg_id, person, school, class_id):
     rows = [[btn("🤖 توليد تلقائي", f"m:ttauto:{class_id}")], [btn("✏️ تعديل من الويب", url=logic.dash_url(person["token"]) + "#timetable")], [back("m:tt")]]
     if txt:
         rows.insert(0, [btn("📊 Excel", f"rep:tt:{class_id}")])
+    if is_manager(person):
+        rows.insert(0, [btn("➕ إضافة حصة", f"mo:ttadd:{class_id}"), btn("🗑 حذف حصة", f"mo:ttdel:{class_id}")])
     await edit_or_send(chat_id, msg_id, body, kb(rows))
 
 
@@ -656,8 +664,10 @@ async def cb_homework(cb, data, p, school, chat_id, msg_id, tg_id):
             lines.append(f"• {esc(h['title'])}" + (f" — {esc(h['subject_name'])}" if h.get('subject_name') else "") + (f" — التسليم {h['due_date']}" if h.get('due_date') else ""))
         if not hws:
             lines.append("لا توجد واجبات بعد.")
-        await edit_or_send(chat_id, msg_id, "\n".join(lines),
-                           kb([[btn("➕ إضافة واجب", f"hw:new:{cid}")], [back("hw:pick")]]))
+        hw_rows = [[btn(f"📖 {h['title'][:28]}", f"mo:hw:{h['id']}")] for h in hws]
+        hw_rows.append([btn("➕ إضافة واجب", f"hw:new:{cid}")])
+        hw_rows.append([back("hw:pick")])
+        await edit_or_send(chat_id, msg_id, "\n".join(lines), kb(hw_rows))
     elif data.startswith("hw:new:"):
         cid = int(data.split(":")[2])
         set_state(tg_id, "hw", "title", {"class_id": cid})
@@ -690,6 +700,7 @@ async def show_fees(chat_id, msg_id, p, school):
     total, paid = float(r["total"]), float(r["paid"])
     lines = [f"💰 <b>الرسوم والأقساط</b>\nالإجمالي: {total:g} ريال\nالمحصّل: {paid:g}\nالمتبقي: {total - paid:g}"]
     rows = [[btn("➕ إضافة رسم لطالب", "fee:new"), btn("💳 تسجيل دفعة", "fee:pay")],
+            [btn("📋 قائمة الرسوم", "mo:fees"), btn("🧾 سجل الدفعات", "mo:pays")],
             [btn("📊 Excel الرسوم", "rep:fees")], [back("menu")]]
     await edit_or_send(chat_id, msg_id, "\n".join(lines), kb(rows))
 
@@ -1351,7 +1362,10 @@ async def handle_flow_text(chat_id, tg_id, p, school, st, text):
         return True
     # delegate to extra flows
     import bot_extra
-    return await bot_extra.handle_flow_text(chat_id, tg_id, p, school, st, text)
+    if await bot_extra.handle_flow_text(chat_id, tg_id, p, school, st, text):
+        return True
+    import bot_more
+    return await bot_more.handle_flow_text(chat_id, tg_id, p, school, st, text)
 
 
 async def handle_score_text(chat_id, tg_id, p, school, d, text):

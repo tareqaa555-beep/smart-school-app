@@ -91,6 +91,7 @@ def main_menu(person, school):
             [btn("🏫 المدارس", "a:schools"), btn("💳 المدفوعات", "a:payments")],
             [btn("⚙️ الأسعار والحدود", "a:plans"), btn("📊 الإحصائيات", "a:stats")],
             [btn("🎟 توليد كود تجديد", "a:gen"), btn("📣 بث للمدارس", "a:bc")],
+            [btn("🎟 أكواد التفعيل", "a:codes"), btn("🔎 بحث مدرسة", "a:find")],
             [btn("📈 لوحة المشرف", url=logic.dash_url(person["token"]))],
         ]
         return text, kb(rows)
@@ -107,6 +108,7 @@ def main_menu(person, school):
         text = "\n".join(texts)
         rows = [
             [btn("👨‍🎓 الطلاب", "m:students"), btn("👩‍🏫 المعلمون", "m:teachers")],
+            [btn("📊 نظرة عامة", "mo:overview"), btn("📥 استيراد طلاب", "mo:import")],
             [btn("🏫 الصفوف", "m:classes"), btn("📚 المواد", "m:subjects")],
             [btn("🗓 الجدول", "m:tt"), btn("✅ الحضور", "att:pick")],
             [btn("📝 الدرجات", "g:pick"), btn("📖 الواجبات", "hw:pick")],
@@ -116,7 +118,8 @@ def main_menu(person, school):
             [btn("💼 الموارد البشرية", "hr:menu"), btn("✉️ الرسائل", "m:msgs")],
             [btn("📊 التقارير", "m:reports"), btn("👤 الفريق والصلاحيات", "m:team")],
             [btn("📥 بانتظار الاعتماد", "t:approvals")],
-            [btn("💳 الاشتراك", "sub:view"), btn("📈 لوحة الويب", url=logic.dash_url(person["token"]))],
+            [btn("🤖 المساعد الذكي", "ai:ask"), btn("💳 الاشتراك", "sub:view")],
+            [btn("📈 لوحة الويب", url=logic.dash_url(person["token"]))],
         ]
         if role == "deputy":
             rows = [r for r in rows if not any(b.get("callback_data") in ("m:team", "sub:view") for b in r)]
@@ -143,6 +146,7 @@ def main_menu(person, school):
             [btn("📝 درجاتي", "s:grades"), btn("📖 واجباتي", "s:hw")],
             [btn("✅ حضوري", "s:att"), btn("🎮 الألعاب", "gm:list")],
             [btn("🎓 شهاداتي", "cert:list"), btn("📰 المركز الإعلامي", "media:list")],
+            [btn("✉️ رسالة للمدرسة", "s:msg")],
             [btn("🤖 مدرس ذكي", "ai:ask"), btn("📈 لوحة الويب", url=logic.dash_url(person["token"]))],
         ]
         return text, kb(rows)
@@ -155,7 +159,8 @@ def main_menu(person, school):
             [btn("💰 الرسوم", "p:fees"), btn("📅 الجدول", "p:tt")],
             [btn("✉️ تواصل مع المدرسة", "p:msg"), btn("🎓 الشهادات", "cert:list")],
             [btn("📰 المركز الإعلامي", "media:list"), btn("📊 تقرير PDF", "p:report")],
-            [btn("⚙️ حسابي", "p:acct"), btn("📈 لوحة الويب", url=logic.dash_url(person["token"]))],
+            [btn("🤖 مساعد ذكي", "ai:ask"), btn("⚙️ حسابي", "p:acct")],
+            [btn("📈 لوحة الويب", url=logic.dash_url(person["token"]))],
         ]
         if len(kids) > 1:
             rows.insert(0, [btn(f"👦 {k['name']}", f"p:child:{k['id']}") for k in kids[:3]])

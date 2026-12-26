@@ -96,6 +96,7 @@ async def cb_admin(cb, data, p, school, chat_id, msg_id, tg_id):
         rows = [[btn("⏸ إيقاف مؤقت" if s["status"] != "suspended" else "▶️ إعادة تشغيل", f"a:susp:{sid}:{0 if s['status']=='suspended' else 1}")],
                 [btn("🎁 تمديد التجربة 14 يوم", f"a:ext:{sid}"), btn("📅 +30 يوم اشتراك", f"a:add30:{sid}")],
                 [btn("✉️ رسالة للمدير", f"a:msg:{sid}"), btn("🎟 كود تجديد", f"a:gen:school:{sid}")],
+                [btn("⭐ عادية 30 يوم", f"a:xplan:regular:{sid}"), btn("💎 بريميوم 30 يوم", f"a:xplan:premium:{sid}")],
                 [btn("↩️ المدارس", "a:schools"), back("a:menu")]]
         await edit_or_send(chat_id, msg_id, txt, kb(rows))
     elif data.startswith("a:susp:"):
@@ -334,6 +335,11 @@ async def cb_games(cb, data, p, school, chat_id, msg_id, tg_id):
                     btns.append([btn("📤 إرسال للاعتماد", f"gm:subm:{gid}")])
             btns.append([btn("➕ إضافة سؤال يدوي", f"gm:addq:{gid}"), btn("▶️ تجربة", f"gm:play:{gid}")])
             btns.append([btn("🗑 حذف", f"gm:del:{gid}")])
+            if is_manager(p):
+                if g["status"] == "approved":
+                    btns.append([btn("⏸ إيقاف اللعبة (مسودة)", f"mo:gstat:draft:{gid}")])
+                else:
+                    btns.append([btn("✅ نشر اللعبة للطلاب", f"mo:gstat:approved:{gid}")])
         btns.append([btn("📊 النتائج", f"gm:res:{gid}")])
         btns.append([back("gm:list")])
         await edit_or_send(chat_id, msg_id, "\n".join(lines), kb(btns))
@@ -715,7 +721,7 @@ async def cb_certs(cb, data, p, school, chat_id, msg_id, tg_id):
                 btns.append([btn(f"📄 {c['title'][:20]} — {esc(c.get('student') or '')[:14]}", f"cert:view:{c['id']}")])
             if not rows:
                 lines.append("لا توجد شهادات بعد.")
-            btns.append([btn("➕ إصدار شهادة", "cert:new")])
+            btns.append([btn("➕ إصدار شهادة", "cert:new"), btn("🔎 التحقق من شهادة", "mo:certverify")])
             btns.append([back("menu")])
             await edit_or_send(chat_id, msg_id, "\n".join(lines), kb(btns))
         else:
@@ -847,7 +853,7 @@ async def cb_media(cb, data, p, school, chat_id, msg_id, tg_id):
         if not m:
             return True
         txt = f"[{MEDIA_KINDS.get(m['kind'], m['kind'])}] <b>{esc(m['title'])}</b>\n{esc(m.get('class_name') or 'كل المدرسة')} — {m['created_at'].date()}\n\n{esc(m['body'])}"
-        await edit_or_send(chat_id, msg_id, txt, kb([[back("media:list")]]))
+        await edit_or_send(chat_id, msg_id, txt, kb([[btn("🗑 حذف المنشور", f"mo:mdel:{mid}")], [back("media:list")]]))
     else:
         return False
     return True
