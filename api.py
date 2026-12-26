@@ -1241,7 +1241,8 @@ async def subscription_code(request: Request, data: dict = Body(...)):
     meta = inv.get("meta") or {}
     plan = meta.get("plan", "regular")
     days = int(meta.get("days", 30))
-    db.x("UPDATE invites SET uses=uses+1 WHERE code=%s", (code,))    sc = logic.extend_subscription(school["id"], plan, days)
+    db.x("UPDATE invites SET uses=uses+1 WHERE code=%s", (code,))
+    sc = logic.extend_subscription(school["id"], plan, days)
     return {"ok": True, "plan": plan, "days": days, "expires": str(sc["plan_expires_at"])[:10]}
 
 

@@ -1208,7 +1208,8 @@ async def handle_flow_text(chat_id, tg_id, p, school, st, text):
                 try:
                     due = logic.today() + timedelta(days=int(text))
                 except Exception:
-                    due = None            h = await logic.add_homework(school, d["class_id"], d.get("subject_id"), d["title"], d.get("body", ""), due, p["id"])
+                    due = None
+            h = await logic.add_homework(school, d["class_id"], d.get("subject_id"), d["title"], d.get("body", ""), due, p["id"])
             clear_state(tg_id)
             await send(chat_id, "✅ نُشر الواجب وأُرسل لأولياء الأمور والطلاب.", kb([[btn("📖 واجبات الصف", f"hw:cls:{d['class_id']}")], [btn("🏠 القائمة", "menu")]]))
         return True

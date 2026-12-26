@@ -788,7 +788,8 @@
       }).join('') + '</div><div class="muted">اليوم: ' + esc(d.day) + '</div>';
       v.innerHTML = html || '<div class="card"><div class="empty">لا صفوف مسندة إليك بعد.</div></div>';
       return;
-    }    if (d.error) { v.innerHTML = '<div class="card"><div class="empty">' + esc(d.error) + '</div></div>'; return; }
+    }
+    if (d.error) { v.innerHTML = '<div class="card"><div class="empty">' + esc(d.error) + '</div></div>'; return; }
     var s = d.student, a = d.attendance_summary || {};
     var html = '<div class="stats">' +
       '<div class="stat gold"><div class="k">الطالب</div><div class="v" style="font-size:18px">' + esc(s.name) + '</div><div class="s">' + esc(s.class_name || '') + ' · ' + esc(s.code) + '</div></div>' +

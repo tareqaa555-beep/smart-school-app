@@ -1081,7 +1081,8 @@ async def handle_flow_text(chat_id, tg_id, p, school, st, text):
         if not items:
             await send(chat_id, "⚠️ تعذر التوليد الآلي (المساعد الذكي غير متاح أو الرد غير صالح).\nأضف الأسئلة يدوياً.",
                        kb([[btn("➕ إضافة سؤال يدوي", "gm:manual")], [back("gm:list")]]))
-            return True        title = f"{sub['name'] if sub else 'عام'}: {text[:40]}"
+            return True
+        title = f"{sub['name'] if sub else 'عام'}: {text[:40]}"
         g = db.x("INSERT INTO games(school_id,class_id,subject_id,title,template,payload,status,by_id) VALUES(%s,%s,%s,%s,%s,%s::jsonb,%s,%s) RETURNING *",
                  (school["id"], cid, sid, title, tpl, json.dumps(items, ensure_ascii=False), "approved" if is_manager(p) else "submitted", p["id"]))
         if is_manager(p):
