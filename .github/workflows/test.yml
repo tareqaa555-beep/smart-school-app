@@ -1,0 +1,43 @@
+name: tests
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/test
+      TG_DRY: "1"
+      BOT_TOKEN: "123:abc"
+      ADMIN_TG: "980014796"
+      WEBHOOK_SECRET: "ss-hook-test"
+      CRON_KEY: "cron-test"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: System fonts
+        run: sudo apt-get update && sudo apt-get install -y fonts-noto-core fonts-dejavu-core
+      - name: Install deps
+        run: pip install -r requirements.txt
+      - name: JS syntax check
+        run: node --check static/app.js
+      - name: Python compile
+        run: python -m py_compile *.py tests/smoke.py
+      - name: Smoke test
+        run: python tests/smoke.py
