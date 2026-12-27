@@ -800,7 +800,7 @@ async def cb_sub(cb, data, p, school, chat_id, msg_id, tg_id):
     elif data.startswith("sub:lp:"):
         if not is_manager(p):
             return
-        plan = data.split(":")[3]
+        plan = data.split(":")[2]
         info = logic.plan_info(plan)
         amount = int(info.get("price_yer", 5000))
         num, name = wallet_info()
