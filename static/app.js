@@ -725,7 +725,7 @@
     html += '</div>';
     if (st.plan) {
       html += card('الدفع المحلي — ' + esc((plans[st.plan] || {}).name || st.plan),
-        '<div class="muted" style="margin-bottom:8px">حوّل ' + money((plans[st.plan] || {}).price_yer) + ' ريال إلى: <b>' + esc(d.wallet_name || d.wallet_number) + '</b> ثم أدخل رقم العملية.</div>' +
+        '<div class="muted" style="margin-bottom:8px">حوّل ' + money((plans[st.plan] || {}).price_yer) + ' ريال إلى المحفظة: <b>' + esc(d.wallet_number || '') + '</b>' + (d.wallet_name ? ' (' + esc(d.wallet_name) + ')' : '') + ' ثم أدخل رقم العملية.</div>' +
         '<form id="fLocal" class="row"><div class="f"><label>الطريقة</label><select name="method"><option value="jeeb">جيب</option><option value="onecash">ONE Cash</option><option value="cash">كاش</option></select></div>' +
         '<div class="f"><label>رقم العملية / المرجع</label><input name="ref" required dir="ltr"></div><button class="btn gold">إرسال للإدارة</button></form>');
     }

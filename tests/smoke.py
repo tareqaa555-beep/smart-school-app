@@ -267,9 +267,46 @@ def run_api(ctx):
         check("/api/students 401", r.status_code == 401, r.status_code)
 
 
+async def run_bot_subscription_flow():
+    """Bot flow: manager requests manual renewal → supervisor confirms with one tap."""
+    import bot
+    school, mgr = logic.register_school(555000111, "مدرسة البوت")
+    tgm = 555000111
+    admin = int(cfg.ADMIN_TG)
+
+    async def cb(who, data, mid=10):
+        await bot.handle_update({"update_id": 1, "callback_query": {"id": "c1", "from": {"id": who},
+                                 "message": {"chat": {"id": who}, "message_id": mid}, "data": data}})
+
+    async def txt(who, text):
+        await bot.handle_update({"update_id": 2, "message": {"chat": {"id": who}, "from": {"id": who}, "text": text}})
+
+    await cb(tgm, "sub:view")
+    await cb(tgm, "sub:lp:regular", 11)
+    st = db.q1("SELECT * FROM states WHERE tg_id=%s", (tgm,))
+    check("bot sub:lp sets pay_ref state", bool(st) and st["flow"] == "pay_ref", st)
+    await txt(tgm, "حوالة 555111")
+    pay = db.q1("SELECT * FROM payments WHERE school_id=%s ORDER BY id DESC LIMIT 1", (school["id"],))
+    check("bot local payment pending", bool(pay) and pay["status"] == "pending" and pay["ref"] == "حوالة 555111" and pay["method"] == "wallet", pay)
+    pid = pay["id"] if pay else 0
+    await cb(tgm, "pay:ok:%s" % pid, 12)
+    pay2 = db.q1("SELECT * FROM payments WHERE id=%s", (pid,))
+    check("manager cannot confirm payment", bool(pay2) and pay2["status"] == "pending", pay2 and pay2["status"])
+    await cb(admin, "pay:ok:%s" % pid, 13)
+    pay3 = db.q1("SELECT * FROM payments WHERE id=%s", (pid,))
+    sc = logic.get_school(school["id"])
+    check("supervisor confirm activates subscription", bool(pay3) and pay3["status"] == "confirmed" and sc["plan"] == "regular" and sc.get("plan_expires_at") is not None,
+          (pay3 and pay3["status"], sc and sc.get("plan")))
+    rp = db.x("INSERT INTO payments(school_id,kind,title,amount,method,status,ref,meta) VALUES(%s,'subscription','تجديد بريميوم',10000,'wallet','pending','x','{\"plan\":\"premium\",\"days\":30}'::jsonb) RETURNING *", (school["id"],))
+    await cb(admin, "pay:no:%s" % rp["id"], 14)
+    rp2 = db.q1("SELECT * FROM payments WHERE id=%s", (rp["id"],))
+    check("supervisor reject payment", bool(rp2) and rp2["status"] == "rejected", rp2 and rp2["status"])
+
+
 def main():
     ctx = asyncio.run(seed())
     run_api(ctx)
+    asyncio.run(run_bot_subscription_flow())
     print()
     if FAILS:
         print("FAILED:", len(FAILS), FAILS)

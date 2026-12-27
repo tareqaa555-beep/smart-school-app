@@ -201,6 +201,32 @@ async def handle_callback(cb):
         await bind_code(chat_id, tg_id, data[5:])
         return
 
+    # paid confirmation buttons (supervisor) — checked before the supervisor guard below
+    if data.startswith("pay:ok:") or data.startswith("pay:no:"):
+        orig = person_for(tg_id)
+        if not orig or orig["role"] != "supervisor":
+            return
+        pid = int(data.split(":")[2])
+        if data.startswith("pay:ok"):
+            pay = await logic.confirm_payment(pid, tg_id)
+            if not pay:
+                await edit_or_send(chat_id, msg_id, f"⚠️ الدفعة #{pid} ليست معلقة (ربما تأكدت أو رُفضت سابقاً).",
+                                   kb([[btn("💳 المدفوعات", "a:payments"), back("a:menu")]]))
+                return
+            sc = logic.get_school(pay["school_id"])
+            extra = ""
+            if sc:
+                extra = f"\nالمدرسة: <b>{esc(sc['name'])}</b> — الباقة: {logic.plan_info(sc.get('plan'))['name']}"
+                if sc.get("plan_expires_at"):
+                    extra += f" حتى {sc['plan_expires_at'].date()}"
+            await edit_or_send(chat_id, msg_id, f"✅ تم تأكيد الدفع رقم {pid} وتفعيل الاشتراك.{extra}",
+                               kb([[btn("💳 المدفوعات", "a:payments"), back("a:menu")]]))
+        else:
+            await logic.reject_payment(pid, tg_id)
+            await edit_or_send(chat_id, msg_id, f"❌ تم رفض الدفع رقم {pid}.",
+                               kb([[btn("💳 المدفوعات", "a:payments"), back("a:menu")]]))
+        return
+
     # extended services: overview, imports, search & management, timetable edit, announcements log...
     import bot_more
     if await bot_more.handle_callback(cb, data, p, school):
@@ -215,19 +241,6 @@ async def handle_callback(cb):
 
     if p["role"] == "supervisor" or not school:
         await send(chat_id, "استخدم /start.")
-        return
-
-    # paid confirmation buttons (supervisor)
-    if data.startswith("pay:ok:") or data.startswith("pay:no:"):
-        if p["role"] != "supervisor":
-            return
-        pid = int(data.split(":")[2])
-        if data.startswith("pay:ok"):
-            pay = await logic.confirm_payment(pid, tg_id)
-            await edit_or_send(chat_id, msg_id, f"✅ تم تأكيد الدفع رقم {pid} وتفعيل/تسجيل العملية.", kb([[btn("💳 المدفوعات", "a:payments"), back("a:menu")]]))
-        else:
-            await logic.reject_payment(pid, tg_id)
-            await edit_or_send(chat_id, msg_id, f"❌ تم رفض الدفع رقم {pid}.", kb([[btn("💳 المدفوعات", "a:payments"), back("a:menu")]]))
         return
 
     # student class pick in add_student flow
@@ -744,48 +757,59 @@ async def cb_fees(cb, data, p, school, chat_id, msg_id, tg_id):
 
 # ---------------- subscription ----------------
 
+def wallet_info():
+    num = db.setting("wallet_number", "773201030") or "773201030"
+    name = db.setting("wallet_name", "") or "إدارة المدرسة الذكية"
+    return str(num), str(name)
+
+
 def sub_text(school):
     st = logic.refreshed_school(school)
     plans = db.plans()
     reg, prem = plans.get("regular", {}), plans.get("premium", {})
+    num, name = wallet_info()
     return (f"💳 <b>اشتراك {esc(school['name'])}</b>\n"
             f"الحالة: {logic.status_text(st)}\n"
             f"الباقة: {logic.plan_info(st.get('plan') or 'regular')['name'] if st.get('plan') != 'trial' else 'تجربة'}\n"
             f"حد الطلاب: {logic.max_students(st) or 'بلا حد'} (المسجلون {logic.count_students(st['id'])})\n\n"
             f"الأسعار الشهرية:\n• العادية: {reg.get('price_yer', 5000)} ريال — حتى {reg.get('max_students', 200)} طالب\n"
             f"• البريميوم: {prem.get('price_yer', 10000)} ريال — طلاب بلا حد\n"
-            f"الدفع: نجوم تلغرام ⭐ أو محافظ محلية (جيب / ONE Cash) أو كاش.")
+            f"الدفع: حوّل المبلغ إلى محفظة <b>{esc(num)}</b> (جيب / ONE Cash) باسم {esc(name)}، "
+            f"ثم اختر الباقة هنا وأرسل رقم العملية، ويُفعّل اشتراكك فور مراجعته.")
 
 
 async def cb_sub(cb, data, p, school, chat_id, msg_id, tg_id):
     if data == "sub:view":
+        if not is_manager(p):
+            return
+        pl = db.plans()
         rows = [
-            [btn("⭐ تجديد/ترقية العادية (نجوم)", "sub:stars:regular")],
-            [btn("⭐ تجديد/ترقية البريميوم (نجوم)", "sub:stars:premium")],
-            [btn("💳 دفع محلي", "sub:local"), btn("🎟 كود تجديد", "sub:code")],
+            [btn(f"💳 تجديد العادية — {pl.get('regular', {}).get('price_yer', 5000)} ريال", "sub:lp:regular")],
+            [btn(f"💎 تجديد البريميوم — {pl.get('premium', {}).get('price_yer', 10000)} ريال", "sub:lp:premium")],
+            [btn("🎟 عندي كود تجديد", "sub:code")],
             [back("menu")],
         ]
         await edit_or_send(chat_id, msg_id, sub_text(school), kb(rows))
     elif data.startswith("sub:stars:"):
-        if not is_manager(p):
-            return
-        plan = data.split(":")[2]
-        info = logic.plan_info(plan)
-        stars = int(info.get("stars", 750))
-        res = await tg.send_invoice(tg_id, "اشتراك المدرسة الذكية", f"{info['name']} — شهر واحد لمدرسة {school['name']}",
-                                    f"sub:{school['id']}:{plan}", stars)
-        if not (res or {}).get("ok"):
-            await send(chat_id, "تعذر إنشاء فاتورة النجوم الآن. جرّب الدفع المحلي.", kb([[btn("💳 دفع محلي", "sub:local")], [back("sub:view")]]))
+        await edit_or_send(chat_id, msg_id, "الدفع الآن عبر التحويل المحلي فقط.", kb([[btn("💳 الاشتراك", "sub:view")]]))
     elif data == "sub:local":
         await edit_or_send(chat_id, msg_id, "اختر الباقة:", kb([
             [btn("العادية — " + str(db.plans()['regular'].get('price_yer', 5000)) + " ريال", "sub:lp:regular")],
             [btn("البريميوم — " + str(db.plans()['premium'].get('price_yer', 10000)) + " ريال", "sub:lp:premium")],
             [back("sub:view")]]))
     elif data.startswith("sub:lp:"):
+        if not is_manager(p):
+            return
         plan = data.split(":")[3]
-        await edit_or_send(chat_id, msg_id, "طريقة الدفع:", kb([
-            [btn("جيب", f"sub:lm:{plan}:jeeb"), btn("ONE Cash", f"sub:lm:{plan}:onecash")],
-            [btn("كاش عبر مندوب", f"sub:lm:{plan}:cash")], [back("sub:view")]]))
+        info = logic.plan_info(plan)
+        amount = int(info.get("price_yer", 5000))
+        num, name = wallet_info()
+        set_state(tg_id, "pay_ref", "ref", {"plan": plan, "method": "wallet", "amount": amount})
+        await edit_or_send(chat_id, msg_id,
+                           f"💳 <b>تجديد {info['name']}</b>\nالمبلغ: <b>{amount} ريال</b>\n\n"
+                           f"حوّل إلى المحفظة: <b>{esc(num)}</b> (جيب / ONE Cash) باسم {esc(name)}\n"
+                           f"وبعد التحويل أرسل هنا <b>رقم العملية أو اسم المحوّل</b>.",
+                           kb([[back("sub:view")]]))
     elif data.startswith("sub:lm:"):
         _, _, plan, method = data.split(":")
         info = logic.plan_info(plan)
@@ -1277,11 +1301,11 @@ async def handle_flow_text(chat_id, tg_id, p, school, st, text):
         method = d.get("method", "wallet")
         plan = d.get("plan", "regular")
         amount = int(d.get("amount", 5000))
-        mname = {"jeeb": "جيب", "onecash": "ONE Cash", "cash": "كاش"}.get(method, method)
+        mname = {"jeeb": "جيب", "onecash": "ONE Cash", "cash": "كاش", "wallet": "جيب / ONE Cash"}.get(method, method)
         pay = logic.create_payment(school["id"], "subscription", amount, method, title=f"اشتراك {logic.plan_info(plan)['name']} — {school['name']}",
                                    ref=text, person_id=p["id"], meta={"plan": plan, "days": 30})
         clear_state(tg_id)
-        await notify_admins(f"💳 <b>طلب دفع محلي جديد #{pay['id']}</b>\nالمدرسة: {esc(school['name'])}\nالباقة: {logic.plan_info(plan)['name']} — {amount} ريال ({mname})\nالمرجع: {esc(text)}\nمن: {esc(p['name'])}",
+        await notify_admins(f"💳 <b>طلب دفع محلي جديد #{pay['id']}</b>\nالمدرسة: {esc(school['name'])}\nالباقة: {logic.plan_info(plan)['name']} — {amount} ريال ({mname})\nالمرجع: {esc(text)}\nمن: {esc(p['name'])}\n\nإذا وصل المبلغ اضغط ✅ تأكيد لتفعيل الاشتراك فوراً.",
                             kb([[btn("✅ تأكيد", f"pay:ok:{pay['id']}"), btn("❌ رفض", f"pay:no:{pay['id']}")]]))
         await send(chat_id, f"✅ استلمنا طلب الدفع #{pay['id']} وسيراجعه مشرف المنصة قريباً، ويصلك إشعار فور التفعيل.",
                    kb([[btn("💳 الاشتراك", "sub:view")], [btn("🏠 القائمة", "menu")]]))
