@@ -127,6 +127,10 @@ def dash_url(token):
     return f"{cfg.APP_BASE}/dash/?t={token}"
 
 
+def webapp_url():
+    return f"{cfg.APP_BASE}/dash/"
+
+
 def register_school(tg_id, name, stage="", city="", phone=""):
     days = int(db.setting("trial_days", 7) or 7)
     te = now() + timedelta(days=days)
