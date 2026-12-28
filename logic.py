@@ -124,7 +124,7 @@ def status_text(school):
 
 
 def dash_url(token):
-    return f"{cfg.APP_BASE}/dash?t={token}"
+    return f"{cfg.APP_BASE}/dash/?t={token}"
 
 
 def register_school(tg_id, name, stage="", city="", phone=""):
