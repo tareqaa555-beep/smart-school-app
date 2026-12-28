@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import httpx
 from fastapi import FastAPI, Request
+from urllib.parse import quote
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -74,10 +75,13 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="المدرسة الذكية", lifespan=lifespan)
 app.include_router(api.router)
 
-try:
-    app.mount("/dash", StaticFiles(directory=str(cfg.BASE_DIR / "static"), html=True), name="dash")
-except Exception as e:  # static folder missing at import time
-    log.warning("static mount failed: %s", e)
+STATIC_DIR = cfg.BASE_DIR / "static"
+if (STATIC_DIR / "index.html").exists():
+    @app.get("/dash")
+    async def dash_no_slash(t: str = ""):
+        # relative Location keeps https behind the proxy
+        return RedirectResponse("/dash/" + ("?t=" + quote(t) if t else ""), status_code=307)
+    app.mount("/dash/", StaticFiles(directory=str(STATIC_DIR), html=True), name="dash")
 
 
 @app.get("/")
