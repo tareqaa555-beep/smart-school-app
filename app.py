@@ -1,5 +1,6 @@
 """المدرسة الذكية — نقطة الدخول: FastAPI + webhook تلغرام + اللوحة + cron."""
 import asyncio
+import json
 import logging
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
@@ -59,6 +60,10 @@ async def lifespan(app: FastAPI):
         if not cfg.TG_DRY and cfg.BOT_TOKEN:
             logic.ensure_supervisor()
             await tg.set_commands(COMMANDS)
+            try:
+                await tg.api("setChatMenuButton", {"menu_button": json.dumps({"type": "web_app", "text": "📱 التطبيق", "web_app": {"url": logic.webapp_url()}}, ensure_ascii=False)})
+            except Exception:
+                log.exception("setChatMenuButton failed")
             if cfg.MODE == "webhook" and cfg.WEBHOOK_BASE:
                 r = await tg.set_webhook(f"{cfg.WEBHOOK_BASE}/telegram/webhook", cfg.WEBHOOK_SECRET)
                 log.info("setWebhook: %s", str(r)[:200])
