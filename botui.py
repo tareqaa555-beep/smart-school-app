@@ -91,7 +91,7 @@ def role_label(role):
             "student": "طالب", "parent": "ولي أمر", "supervisor": "مشرف المنصة"}.get(role, role)
 
 
-_main_menumenu(person, school):
+def _main_menu(person, school):
     """Returns (text, inline keyboard) for the person's main menu."""
     role = person["role"]
     if role == "supervisor":
