@@ -1,7 +1,11 @@
 """REST API for the web dashboard (manager/teacher/student/parent/supervisor)."""
+import hashlib
+import hmac
 import json
 import logging
+import time
 from datetime import date, datetime, timedelta
+from urllib.parse import parse_qsl
 
 from fastapi import APIRouter, Body, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, Response
@@ -24,6 +28,44 @@ def auth(request: Request):
     if not p:
         raise HTTPException(401, "توكن غير صالح")
     return p
+
+
+def tg_check_init(init_data):
+    """Validate Telegram WebApp initData; returns Telegram user dict or None."""
+    if not init_data or not cfg.BOT_TOKEN:
+        return None
+    try:
+        pairs = dict(parse_qsl(init_data, keep_blank_values=True))
+        hsh = pairs.pop("hash", "")
+        if not hsh:
+            return None
+        dcs = "\n".join(f"{k}={pairs[k]}" for k in sorted(pairs))
+        secret = hmac.new(b"WebAppData", cfg.BOT_TOKEN.encode(), hashlib.sha256).digest()
+        calc = hmac.new(secret, dcs.encode(), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(calc, hsh):
+            return None
+        ad = int(pairs.get("auth_date", "0") or 0)
+        if abs(time.time() - ad) > 86400:
+            return None
+        return json.loads(pairs.get("user") or "{}")
+    except Exception:
+        log.exception("tg init check failed")
+        return None
+
+
+@router.post("/api/tg_login")
+async def tg_login(data: dict = Body(...)):
+    d = body(data)
+    user = tg_check_init(d.get("initData") or "")
+    if not user or not user.get("id"):
+        raise HTTPException(401, "بيانات تلغرام غير صالحة — افتح التطبيق من زر القائمة داخل البوت")
+    tg_id = int(user["id"])
+    p = logic.person_by_tg(tg_id)
+    if not p and cfg.ADMIN_TG and tg_id == int(cfg.ADMIN_TG):
+        p = logic.ensure_supervisor()
+    if not p or not p.get("active"):
+        raise HTTPException(403, "حسابك غير مرتبط بمدرسة. أرسل /start للبوت واربط كودك أولاً.")
+    return {"token": p["token"], "role": p["role"], "name": p["name"]}
 
 
 def ctx(p):
