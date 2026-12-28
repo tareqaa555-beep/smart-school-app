@@ -75,6 +75,17 @@ async def handle_message(msg):
     if text and text.startswith("/help"):
         await send(chat_id, "استخدم أزرار القائمة للوصول لكل الخدمات. /start يعيدك للقائمة الرئيسية.")
         return
+    if text and text.startswith("/dash"):
+        p = person_for(tg_id)
+        if not p:
+            await send(chat_id, "اكتب /start للبدء.")
+            return
+        p, school = ctx_of(p)
+        await send(chat_id, "📈 <b>لوحة التحكم</b>\nاضغط الزر لفتح لوحة الويب مباشرة برمز دخولك.", kb([[btn("📈 فتح لوحة الويب", url=logic.dash_url(p["token"]))], [back("menu")]]))
+        return
+    if text and text.startswith("/id"):
+        await send(chat_id, f"معرّف حسابك في تلغرام: <code>{tg_id}</code>")
+        return
     p = person_for(tg_id)
     if not p:
         await send(chat_id, "اكتب /start للبدء.")
