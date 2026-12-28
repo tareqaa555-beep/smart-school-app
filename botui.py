@@ -9,7 +9,9 @@ import tg
 log = logging.getLogger("smart.ui")
 
 
-def btn(text, data=None, url=None):
+def btn(text, data=None, url=None, web_app=None):
+    if web_app:
+        return {"text": text, "web_app": {"url": web_app}}
     if url:
         return {"text": text, "url": url}
     return {"text": text, "callback_data": data}
@@ -89,7 +91,7 @@ def role_label(role):
             "student": "طالب", "parent": "ولي أمر", "supervisor": "مشرف المنصة"}.get(role, role)
 
 
-def main_menu(person, school):
+_main_menumenu(person, school):
     """Returns (text, inline keyboard) for the person's main menu."""
     role = person["role"]
     if role == "supervisor":
@@ -175,6 +177,15 @@ def main_menu(person, school):
         return text, kb(rows)
     return "مرحباً", kb([[btn("🏠 القائمة", "menu")]])
 
+
+
+def main_menu(person, school):
+    text, markup = _main_menu(person, school)
+    try:
+        markup["inline_keyboard"].append([btn("📱 التطبيق", web_app=logic.webapp_url())])
+    except Exception:
+        pass
+    return text, markup
 
 def active_child(person):
     kids = db.q("SELECT p.* FROM parent_students ps JOIN people p ON p.id=ps.student_id WHERE ps.parent_id=%s AND p.active ORDER BY p.name", (person["id"],))
