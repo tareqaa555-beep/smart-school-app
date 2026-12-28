@@ -1051,5 +1051,22 @@
   $('#refreshBtn').addEventListener('click', function () { clearCache(); render(); });
   $('#menuBtn').addEventListener('click', openSide);
   $('#backdrop').addEventListener('click', closeSide);
-  boot();
+  async function tgLogin() {
+    try {
+      var t = window.Telegram && window.Telegram.WebApp;
+      if (!t || !t.initData) return false;
+      try { t.ready(); t.expand(); } catch (e) { }
+      var r = await fetch('/api/tg_login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ initData: t.initData }) });
+      var j = null; try { j = await r.json(); } catch (e) { }
+      if (r.ok && j && j.token) { TOKEN = j.token; localStorage.setItem(KEY, TOKEN); return true; }
+      var m = (j && (j.detail || j.error)) || 'تعذر الدخول من تلغرام';
+      toast(typeof m === 'string' ? m : 'تعذر الدخول', true);
+    } catch (e) { }
+    return false;
+  }
+  (async function () {
+    var tw = window.Telegram && window.Telegram.WebApp;
+    if (tw && tw.initData) { TOKEN = ''; await tgLogin(); }
+    boot();
+  })();
 })();
